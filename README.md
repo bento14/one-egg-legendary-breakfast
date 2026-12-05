@@ -1,5 +1,9 @@
 # One Egg, One Legendary Breakfast
 
+[![make.fun](https://make.fun/badge/u-mfnakmal-one-egg-one-legendary-breakfast-92906f22.svg)](https://make.fun/bounty/u-mfnakmal-one-egg-one-legendary-breakfast-92906f22)
+[![rank](https://make.fun/badge/u-mfnakmal-one-egg-one-legendary-breakfast-92906f22/bento14/one-egg-legendary-breakfast/rank.svg)](https://make.fun/bounty/u-mfnakmal-one-egg-one-legendary-breakfast-92906f22)
+[![reward](https://make.fun/badge/u-mfnakmal-one-egg-one-legendary-breakfast-92906f22/bento14/one-egg-legendary-breakfast/reward.svg)](https://make.fun/bounty/u-mfnakmal-one-egg-one-legendary-breakfast-92906f22)
+
 Entry for the make.fun competition
 [u-mfnakmal-one-egg-one-legendary-breakfast-92906f22](https://make.fun/competitions/u-mfnakmal-one-egg-one-legendary-breakfast-92906f22)
 by [@gabut-coy](https://make.fun).
