@@ -1,90 +1,74 @@
 #!/usr/bin/env python3
-"""One Egg, One Legendary Breakfast — make.fun entry.
+"""One Egg, One Legendary Breakfast -- v2: The Yolk Volcano.
 
-Writes the finished dish photograph to /output/entry.png.
+One jammy egg cracked open over a dome of golden garlic fried rice made
+from last night's leftover rice. The yolk runs down the rice like lava;
+chilli crisp, spring onion and crispy garlic finish the plate.
 
-The dish — "The Sunrise Nest": one perfect sunny-side-up egg, its yolk
-glowing like a sunrise, cradled in a crisp nest of shredded potato rosti
-made from the last potato in the kitchen, finished with chilli oil,
-spring onion, wilted spinach, flaky salt and torn sourdough for dipping.
-One egg, stretched by plain kitchen ingredients into a whole breakfast.
-
-The photograph ships in this repository (assets/entry.jpg, 1024x1024,
-316,294 bytes) and this program writes it out to /output/entry.png,
-verifying it against the competition gate first: a whole JPEG,
-at most 1 MiB and at most 1024 by 1024 pixels. The gate accepts a
-whole PNG or JPEG at that path, so the JPEG bytes are written as-is.
-
-Standard library only; no network, no secrets, deterministic.
+Standard library only, no network. The entrypoint copies the bundled dish
+photograph to /output/entry.png, but only after the bytes pass the gate:
+a whole JPEG, 1024x1024 at most, no more than 1 MiB. The written file is
+read back and checked again before the run reports success.
 """
 
-import struct
+import os
 import sys
-from pathlib import Path
 
-MAX_BYTES = 1_048_576
-MAX_DIM = 1024
-
-SRC = Path(__file__).resolve().parent / "assets" / "entry.jpg"
-DST = Path("/output/entry.png")
-
-# JPEG markers that carry no segment length to skip over.
-_STANDALONE_MARKERS = (0xD8, 0xD9, *range(0xD0, 0xD8))
-# Start-Of-Frame markers that carry the image dimensions.
-_SOF_MARKERS = (0xC0, 0xC1, 0xC2)
+ASSET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "entry.jpg")
+OUT_PATH = "/output/entry.png"
+MAX_BYTES = 1048576
+MAX_SIDE = 1024
 
 
-def jpeg_dimensions(data: bytes) -> tuple[int, int]:
-    """Parse width/height from a JPEG's Start-Of-Frame marker (stdlib only)."""
-    if data[:2] != b"\xff\xd8":
-        raise ValueError("not a JPEG (missing SOI marker)")
-    i = 2
-    while i < len(data) - 1:
-        if data[i] != 0xFF:
-            i += 1
+def fail(message):
+    sys.exit("gate FAIL: " + message)
+
+
+def read_jpeg_size(blob):
+    """Scan a JPEG byte string for its frame header; return (width, height)."""
+    pos = 2  # past the SOI marker
+    while pos + 9 <= len(blob):
+        if blob[pos] != 0xFF:
+            pos += 1
             continue
-        marker = data[i + 1]
-        if marker in _STANDALONE_MARKERS:
-            i += 2
+        marker = blob[pos + 1]
+        if marker == 0xD8 or marker == 0xD9 or 0xD0 <= marker <= 0xD7:
+            pos += 2
             continue
-        if i + 4 > len(data):
-            break
-        length = struct.unpack(">H", data[i + 2:i + 4])[0]
-        if marker in _SOF_MARKERS:  # SOF0/1/2: precision, height, width
-            height, width = struct.unpack(">HH", data[i + 5:i + 9])
+        segment = (blob[pos + 2] << 8) | blob[pos + 3]
+        if marker in (0xC0, 0xC1, 0xC2):
+            height = (blob[pos + 5] << 8) | blob[pos + 6]
+            width = (blob[pos + 7] << 8) | blob[pos + 8]
             return width, height
-        i += 2 + length
-    raise ValueError("no JPEG SOF marker found")
+        pos += 2 + segment
+    fail("no frame header found, not a whole JPEG")
 
 
-def check_gate(data: bytes) -> tuple[int, int]:
-    """Enforce the competition gate; return the image dimensions on success."""
-    if len(data) > MAX_BYTES:
-        raise ValueError(f"gate FAIL: {len(data)} bytes > {MAX_BYTES}")
-    width, height = jpeg_dimensions(data)
-    if width > MAX_DIM or height > MAX_DIM:
-        raise ValueError(f"gate FAIL: {width}x{height} > {MAX_DIM}x{MAX_DIM}")
+def check_gate(blob):
+    """Enforce the competition gate on raw bytes; return (width, height)."""
+    if len(blob) > MAX_BYTES:
+        fail("%d bytes is over the 1 MiB cap" % len(blob))
+    width, height = read_jpeg_size(blob)
+    if width > MAX_SIDE or height > MAX_SIDE:
+        fail("%dx%d is over the 1024x1024 cap" % (width, height))
     return width, height
 
 
-def write_entry(data: bytes) -> tuple[int, int]:
-    """Write the photograph to /output/entry.png once the gate passes."""
-    width, height = check_gate(data)
-    DST.parent.mkdir(parents=True, exist_ok=True)
-    DST.write_bytes(data)
-    return width, height
-
-
-def main() -> int:
-    try:
-        data = SRC.read_bytes()
-        width, height = write_entry(data)
-    except (OSError, ValueError) as exc:
-        print(exc, file=sys.stderr)
-        return 1
-    print(f"wrote {DST}: JPEG {width}x{height}, {len(data)} bytes (gate: OK)")
-    return 0
+def main():
+    with open(ASSET, "rb") as handle:
+        blob = handle.read()
+    width, height = check_gate(blob)
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
+    with open(OUT_PATH, "wb") as handle:
+        handle.write(blob)
+    with open(OUT_PATH, "rb") as handle:
+        written = handle.read()
+    if written != blob:
+        fail("written file differs from the checked bytes")
+    check_gate(written)
+    print("wrote %s: JPEG %dx%d, %d bytes (gate: OK)"
+          % (OUT_PATH, width, height, len(written)))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
